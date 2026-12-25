@@ -70,7 +70,7 @@ def add_expenses():
                 """
                 #I was trying to set validations for the currency and I wanted it to be such that if the user enters a wrong currency it'd go back and ask that question again but I was having trouble with it.Te position of the variable was wrong, so using a while loop didn't produce the expected result.
                 while True:
-                    currency = input("Enter the currency the amount is in(eg. rwf): ").strip().upper()
+                    currency = input("Enter the currency your expense amount is in(eg. rwf): ").strip().upper()
                     if currency and len(currency) <= 5 and any(char.isalpha() for char in currency) and currency in valid_currencies:
                         #expense_currency_amount = (f"{expense_amount} {currency}")
                         break
@@ -115,49 +115,162 @@ def add_expenses():
         "Purchase date": valid_date
     }
     expenses.append(expense_dict)
-    print("Expenses recorded successfully.")
+
+    print(f"--------------------Your Expense Summary--------------------\n")
+    print("Expense name | Amount | Category | Purchase date")
+    for index, expense in enumerate(expenses, start=1):
+        print(f"{index}. {expense['Expense name']} | {expense['Expense amount']} {expense['Expense currency']} | {expense['Expense category']} | {expense['Purchase date']}")
+    print(f"\nExpenses recorded successfully.")
 
     
 def view_expenses():
     if not expenses:
         print("No expense(s) has been recorded. Choose menu option 1 to add an expense to be be able to view it.")
     else:
-        print(f"\nYOUR EXPENSE SHEET.\n")
+        print(f"--------------------Your Expense Summary--------------------\n")
         print("Expense name | Amount | Category | Purchase date")
         for index, expense in enumerate(expenses, start=1):
             print(f"{index}. {expense['Expense name']} | {expense['Expense amount']} {expense['Expense currency']} | {expense['Expense category']} | {expense['Purchase date']}")
             
-    leave = input(f"\nPress Enter to go back to the main menu. ")
-    #I added a check here for empty strings, so it;'d go back to the main menu if the variable was empty but apparently that isn't necessary because it's the end of the function.
-    # if leave == "":
+    print(f"\nPress Any key to go back to the main menu. ")
+    #I added a check here for empty strings, so it'd go back to the main menu if the variable was empty but apparently that isn't necessary because it's the end of the function, so it'd return anyway.
     print("Returning to main menu...")
-        # return
 
 def view_total_expenditure():
     print("You are about to see the total of all your expenses.")
     no_of_currencies = set()
     if expenses:
-        total_expenses = 0
+        orig_total_expenses = 0
+        conv_total_expenses = 0
+        original_amount = []
+        converted_amounts = []
         for value in expenses:
             no_of_currencies.add(value['Expense currency'])
-            print(f"{value['Expense currency']}") 
-        print(no_of_currencies)
+            #print(f"{value['Expense currency']}") 
+            #print(no_of_currencies)
+        #print(f"Original currency: {original_currency}")
         if len(no_of_currencies) == 1:
-            print("Great! All your expenses are in one currency, We can begin calculating your total expenses now but we've one question...")
-            user_choice = input("Would you like to convert all your expenses into another currency so you can get that total?(y/n) ").strip().upper()
-            if user_choice == 'y':
+            original_currency = next(iter(no_of_currencies))
+            to_currency = original_currency
+            print("Great! All your expenses are in one currency. We can begin calculating your total expenses but we've one question...")
+            #I kept getting invalid choice type y/n and I was racking my brain only to realize I put .upper() instead of .lower()
+            user_choice = input("Would you like to convert all your expenses into another currency so you can get that total too?(y/n) ").strip().lower()
+            if user_choice in ('y', 'yes'):
                 to_currency = input("What currency do you want to convert all your expenses to? ").strip().upper()
-                if to_currency and len(to_currency) <= 5 and any(char.isalpha() for char in to_currency) and to_currency in valid_currencies:
-                    for expense in expenses:
-                        original_currency = expense['Expense currency']
-                        original_amount = expense['Expense amount']
-                        if original_currency != to_currency:
-                            response = requests.get(f"https://api.frankfurter.dev/v2/rate/{original_currency}/{to_currency}")
-                            if response.status_code == 200:
+                while True:
+                    if not to_currency in valid_currencies:
+                        print("The currency should be less than 5 characters and be a valid currency eg. rwf. Please try again.")
+                        to_currency = input("What currency do you want to convert all your expenses to? ").strip().upper()
+                    else:
+                        break
+                if to_currency != original_currency:
+                    print(f"\nYour expense currency will be converted from {original_currency} to {to_currency} as well.\n")
+                    try:
+                        response = requests.get(f"https://api.frankfurter.dev/v2/rate/{original_currency}/{to_currency}", timeout=10)
+                        response.raise_for_status()
+                        #if response.status_code == 200:
+                        data = response.json()
+                    except requests.exceptions.RequestException as e:
+                        print(f"Retrieval of exchange rates was unsuccessful: {e}")
+                        return
+                    for i in expenses:
+                        original_amount.append(i["Expense amount"])
+                    if not 'rate' in data:
+                        print("Couldn't retrieve the exchange rates. Please try again.")
+                        return
+                    print(f"Today's exchange rate is: {data['rate']}")
+                    for value in original_amount:
+                        #I was making a mistake here. I was multiplying the rate by the original_amount variable instead of value which represented each value in the original_amount
+                        conversion = value * data['rate']
+                        converted_amounts.append(conversion)
+                    for value in converted_amounts:
+                        conv_total_expenses += value
+                    for amount in original_amount:
+                        orig_total_expenses += amount
+                    # else:
+                    #     print("Retrieval of exchange rates was unsuccessful. Please try again.")
+                    #     return
+                else:
+                    for value in expenses:
+                        original_amount.append(value['Expense amount'])
+                    for amount in original_amount:
+                        orig_total_expenses += amount
+                    # else:
+                    #     print("The currency should be less than 5 characters and be a valid currency eg. rwf. Please try again.")
+                        
+
+
+                        
+                    # print(f"Original: {original_amount}")
+                    # print(F"Converted amounts: {converted_amounts}")
+                print(f"--------------------Your Expenditure Summary--------------------\n")
+                print("Expense name | Amount | Category | Purchase date")
+                for index, expense in enumerate(expenses, start=1):
+                    print(f"{index}. {expense['Expense name']} | {expense['Expense amount']} {expense['Expense currency']} | {expense['Expense category']} | {expense['Purchase date']}")           
+                print(f"\nYour Total Expenditure.")
+                print(f"Original Total:                                                                     {original_currency} {round(orig_total_expenses, 2)}")
+                if to_currency != original_currency:
+                    print(f"Converted Total:                                                                    {to_currency} {round(conv_total_expenses, 2)}")
+                else:
+                    print(f"\nYou didn't choose a different currency to convert your expenses to, so all your expenses are in {original_currency}.")
+
+
+            elif user_choice in ('n', 'no'):
+                print(f"--------------------Your Expenditure Summary--------------------\n")
+                print("Expense name | Amount | Category | Purchase date")
+                for index, expense in enumerate(expenses, start=1):
+                    print(f"{index}. {expense['Expense name']} | {expense['Expense amount']} {expense['Expense currency']} | {expense['Expense category']} | {expense['Purchase date']}")           
+                for value in expenses:
+                    orig_total_expenses += value['Expense amount']
+                print(f"\nYou opted not to convert your currency into another one, so all your expenses are in {original_currency}")
+                print(f"\nYour Total Expenditure.")
+                print(f"Total:                                                                     {original_currency} {round(orig_total_expenses, 2)}")
+                #print(f"\nYour Total Expenses are: {orig_curr_total_expenses}")
+            else:
+                print("Invalid option. Type y/n. Please try again.")
+        elif len(no_of_currencies) >= 2:
+            print("Some of your expenses are in different currencies, so we have some questions.")
+            to_currency = input("What currency do you want all expenses to be in so we can calculate your total expenditure? ").strip().upper()
+            print(f"Number of currencies {no_of_currencies}")
+            original_currency = next(iter(no_of_currencies))
+            print(f"Original currency: {original_currency}")
+            while True:
+                if to_currency in valid_currencies:
+                    for value in expenses:
+                        original_amount.append(value['Expense amount'])
+                    print(f"Original amounts: {original_amount}")
+                    for currency in no_of_currencies:
+                        if currency != to_currency:
+                            try:
+                                response = requests.get(f"https://api.frankfurter.dev/v2/rate/{original_currency}/{to_currency}", timeout=10)
+                                response.raise_for_status()
+                                #if response.status_code == 200:
                                 data = response.json()
-                                converted_amount = original_amount * data["rate"]
-                                print(converted_amount)
-    # print(converted_amount)
+                            except requests.exceptions.RequestException as e:
+                                print(f"Retrieval of exchange rates was unsuccessful: {e}")
+                                return
+                    #break
+                else:
+                    print("The currency should be a valid currency eg. rwf. Please try again.")
+                    to_currency = input("What currency do you want all expenses to be in so we can calculate your total expenditure? ").strip().upper()
+    else:
+        print("No expenses recorded")
+        # elif len(no_of_currencies) >= 2:
+        #     pass
+        # else:
+        #     print("No expense recorded. Choose menu option 1 to add an expense.")
+    #             if to_currency and len(to_currency) <= 5 and any(char.isalpha() for char in to_currency) and to_currency in valid_currencies:
+    #                 print(to_currency)
+    #                 for expense in expenses:
+    #                     original_currency = expense['Expense currency']
+    #                     original_amount = expense['Expense amount']
+    #                     if original_currency != to_currency:
+    #                         response = requests.get(f"https://api.frankfurter.dev/v2/rate/{original_currency}/{to_currency}")
+    #                         if response.status_code == 200:
+    #                             data = response.json()
+    #                             converted_amount = original_amount * data["rate"]
+    #                             print(converted_amount)
+    # # print(converted_amount)
 
 
     #         for value in expenses:
@@ -190,10 +303,15 @@ def view_total_expenditure():
 
 
 
+# Issue 1: Your to_currency variable might not exist
+# Issue 2: Your original total calculation is duplicated
+# Checking that rate exists first before attempting to calculate
+
+#An app that allows to to get in touch with somebody unlike whatsapp or phone. It has to be work independent of internet connection and be easily accessible
+#Reason - sometimes whatsapp glitches and you can't reach anyone and your phone is dead but your laptop may still be working and you badly want to get in touch with someone
 
 
-
-7
+#7
 
 
 
