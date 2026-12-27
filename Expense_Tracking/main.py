@@ -236,23 +236,65 @@ def view_total_expenditure():
             print(f"Original currency: {original_currency}")
             while True:
                 if to_currency in valid_currencies:
-                    for value in expenses:
-                        original_amount.append(value['Expense amount'])
-                    print(f"Original amounts: {original_amount}")
-                    for currency in no_of_currencies:
-                        if currency != to_currency:
-                            try:
-                                response = requests.get(f"https://api.frankfurter.dev/v2/rate/{original_currency}/{to_currency}", timeout=10)
-                                response.raise_for_status()
-                                #if response.status_code == 200:
-                                data = response.json()
-                            except requests.exceptions.RequestException as e:
-                                print(f"Retrieval of exchange rates was unsuccessful: {e}")
-                                return
-                    #break
+                    break
                 else:
                     print("The currency should be a valid currency eg. rwf. Please try again.")
                     to_currency = input("What currency do you want all expenses to be in so we can calculate your total expenditure? ").strip().upper()
+            for value in expenses:
+                if value['Expense currency'] != to_currency:
+                    #I needed to find a way to reduce the number of times the API made a request
+                    try:
+                        response = requests.get(f"https://api.frankfurter.dev/v2/rate/{value['Expense currency']}/{to_currency}", timeout=10)
+                        response.raise_for_status()
+                        #if response.status_code == 200:
+                        data = response.json()
+                    except requests.exceptions.RequestException as e:
+                        print(f"Retrieval of exchange rates was unsuccessful: {e}")
+                        return
+                    if not 'rate' in data:
+                        print("Couldn't retrieve the exchange rates. Please try again.")
+                        return
+                    conversion = value['Expense amount'] * data['rate']
+                    converted_amounts.append(conversion)
+                else:
+                    converted_amounts.append(value['Expense amount'])
+            for value in converted_amounts:
+                conv_total_expenses += value
+            #print(value['Expense currency'], converted_amounts)
+            print(f"--------------------Your Expenditure Summary--------------------\n")
+            print("Expense name | Amount | Category | Purchase date")
+            for index, expense in enumerate(expenses, start=1):
+                print(f"{index}. {expense['Expense name']} | {expense['Expense amount']} {expense['Expense currency']} | {expense['Expense category']} | {expense['Purchase date']}")           
+            print(f"\nAll your expenses have been converted to {to_currency}")
+            print(f"\nYour Total Expenditure.")
+            print(f"Total:                                                                     {to_currency} {round(conv_total_expenses, 2)}")
+
+
+            
+            
+            #print(f"Total Expenses: {conv_total_expenses}")
+
+
+
+
+
+
+
+                            
+                        #original_amount.append(value['Expense amount'])
+                    # print(f"Original amounts: {original_amount}")
+                    # for currency in no_of_currencies:
+                    #     if currency != to_currency:
+                    #         try:
+                    #             response = requests.get(f"https://api.frankfurter.dev/v2/rate/{original_currency}/{to_currency}", timeout=10)
+                    #             response.raise_for_status()
+                    #             #if response.status_code == 200:
+                    #             data = response.json()
+                    #         except requests.exceptions.RequestException as e:
+                    #             print(f"Retrieval of exchange rates was unsuccessful: {e}")
+                    #             return
+                    # #break
+
     else:
         print("No expenses recorded")
         # elif len(no_of_currencies) >= 2:
